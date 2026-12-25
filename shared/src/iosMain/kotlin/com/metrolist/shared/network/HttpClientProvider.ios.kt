@@ -1,5 +1,6 @@
 package com.metrolist.shared.network
 
+import com.metrolist.shared.auth.YouTubeCookieRotationPlugin
 import com.metrolist.shared.youtube.playback.ExtractionHttpCooldown
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
@@ -16,6 +17,7 @@ actual fun Throwable.isHttpTransportException(): Boolean = false
 actual fun createHttpClient(): HttpClient =
     HttpClient(Darwin) {
         install(ExtractionHttpCooldown)
+        install(YouTubeCookieRotationPlugin)
         install(HttpFailureLog)
         install(ContentNegotiation) {
             json(

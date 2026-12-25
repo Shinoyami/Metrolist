@@ -9,6 +9,7 @@ import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContex
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
+import com.metrolist.shared.auth.YouTubeCookieRotation
 import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import io.ktor.client.HttpClient
@@ -90,7 +91,7 @@ internal class PageBoundPoTokenMinter private constructor(
                             header(HttpHeaders.UserAgent, userAgent)
                             header(HttpHeaders.Accept, "text/html")
                             header("X-Goog-Visitor-Id", visitorData)
-                            header(HttpHeaders.Cookie, listOfNotNull(cookie, CONSENT_COOKIE).joinToString("; "))
+                            header(HttpHeaders.Cookie, listOfNotNull(cookie?.let(YouTubeCookieRotation::apply), CONSENT_COOKIE).joinToString("; "))
                         }.limitedBody(WATCH_PAGE_BODY_LIMIT_BYTES)
                 val attestation = parseWebPageAttestationContext(page)
                 val interpreterUrl = requireTrustedAttestationInterpreterUrl(parseAttestationInterpreterUrl(attestation.challenge))

@@ -183,6 +183,7 @@ import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.auth.YouTubeCookieRotation
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.db.DatabaseDowngradeException
 import com.metrolist.shared.db.MusicDatabase
@@ -1285,6 +1286,13 @@ private fun runDesktopApp(args: Array<String>) {
         }
         fetchAnonymousVisitorData()
 
+        if (!isLinux && !OsUtil.isMac) YouTubeCookieRotation.browserRenewal = com.metrolist.desktop.auth.WindowsYouTubeProfiles::renew
+        applicationScope.launch(Dispatchers.IO) {
+            if (!isLinux && !OsUtil.isMac) {
+                val _ = runCatching { com.metrolist.desktop.auth.WindowsYouTubeProfiles.deleteUnused() }
+            }
+            YouTubeCookieRotation.keepAlive(GlobalYouTube.client)
+        }
         AuthState.loadSession()
         PlayerState.onDependenciesReady()
         if (!settings.credentialsPending || (!isLinux && !OsUtil.isMac)) {

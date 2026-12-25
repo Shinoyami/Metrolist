@@ -150,7 +150,13 @@ object AuthState {
         accountInfoGeneration++
         accountInfoJob?.cancel()
         accountInfoJob = null
-        val cleanupFailure = withContext(Dispatchers.IO) { AuthManager().clearAllCredentials().exceptionOrNull() }
+        val cleanupFailure =
+            withContext(Dispatchers.IO) {
+                val failure = AuthManager().clearAllCredentials().exceptionOrNull()
+                // Signing out also forgets the browser profile that could renew the sign-in.
+                val _ = runCatching { com.metrolist.desktop.auth.WindowsYouTubeProfiles.deleteUnused() }
+                failure
+            }
         profilePicUrl = null
         HomeState.homePageData = HomePageData()
         LibraryContentState.fetchLibraryData(force = true)

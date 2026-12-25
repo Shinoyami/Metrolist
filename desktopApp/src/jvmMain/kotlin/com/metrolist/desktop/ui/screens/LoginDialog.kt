@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.WebView2UnavailableException
+import com.metrolist.desktop.auth.WindowsYouTubeProfiles
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.auth.windowsLoginHelper
 import com.metrolist.desktop.ui.DesktopDensityProvider
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
@@ -511,27 +513,19 @@ private fun WindowsHelperContent(
                 isRunning = true
                 status = WindowsLoginStatus.Launching
 
-                val helperExeName = "metro-wv2-helper.exe"
-                val resourcesDir = System.getProperty("compose.application.resources.dir")
-                val helperExe =
-                    if (resourcesDir != null) {
-                        val dir = File(resourcesDir)
-                        File(dir, "windows/$helperExeName").takeIf { it.exists() }
-                            ?: File(dir, helperExeName)
-                    } else {
-                        File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
-                            ?: File("src/desktopMain/resources/windows/$helperExeName")
-                    }
+                val helperExe = windowsLoginHelper()
 
-                if (!helperExe.exists()) {
+                if (helperExe == null) {
                     status = WindowsLoginStatus.HelperNotFound
                     isRunning = false
                     return@launch
                 }
 
+                val profile = withContext(Dispatchers.IO) { WindowsYouTubeProfiles.create() }
                 val command =
                     buildList {
                         add(helperExe.absolutePath)
+                        addAll(listOf("--profile", WindowsYouTubeProfiles.browserData(profile).absolutePath))
                         if (loginUrl != null) addAll(listOf("--login-url", loginUrl))
                     }
                 val content = readWindowsLoginHelperOutput(ProcessBuilder(command))
@@ -546,6 +540,7 @@ private fun WindowsHelperContent(
                             authUser = json["authUser"]?.jsonPrimitive?.content.orEmpty(),
                         )
                     if (authData.cookie.isNotBlank()) {
+                        withContext(Dispatchers.IO) { WindowsYouTubeProfiles.bind(profile, authData.cookie) }
                         status = WindowsLoginStatus.Success
                         onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
                     } else {

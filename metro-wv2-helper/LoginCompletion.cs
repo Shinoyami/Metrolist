@@ -29,6 +29,20 @@ namespace MetroWv2Helper
             }
         }
 
+        public static bool IsLoggedIn(string snapshot)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(snapshot);
+                return document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty("loggedIn", out var value) && value.ValueKind == JsonValueKind.True;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
         public static YouTubeCredentials? ReadYouTubeCredentials(IReadOnlyDictionary<string, string> cookies, string snapshot)
         {
             if (!new[] { "SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID" }

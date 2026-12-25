@@ -13,6 +13,7 @@ internal val secureSettingsKeys =
     setOf(
         DiscordPendingAuthSessionKey,
         "innerTubeCookie",
+        "youTubeRotatedCookies",
         "visitorData",
         "dataSyncId",
         DelegatedSessionIdKey,

@@ -46,4 +46,7 @@ try { retry.TryWrite(payload, _ => throw new IOException("Output unavailable"));
 catch (IOException) { }
 Check(!retry.IsCompleted);
 Check(retry.TryWrite(payload, _ => { }));
+Check(LoginCompletion.IsLoggedIn("""{"loggedIn":true}"""));
+foreach (var snapshot in new[] { "null", "{}", "{broken", """{"loggedIn":false}""", """{"loggedIn":"true"}""" })
+    Check(!LoginCompletion.IsLoggedIn(snapshot));
 Console.WriteLine("Login completion tests passed");

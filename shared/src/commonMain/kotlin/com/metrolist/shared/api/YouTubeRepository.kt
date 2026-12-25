@@ -41,6 +41,7 @@ import com.metrolist.shared.api.musicvideo.parseAllMusicVideoCounterparts
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.YouTubeSyncState
+import com.metrolist.shared.auth.YouTubeCookieRotation
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isDelegationInstallationOf
@@ -355,8 +356,20 @@ class YouTubeRepository(
         innerTube.cookie = cookie
     }
 
-    suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean = true): AccountInfo? {
+    suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean = true): AccountInfo? =
+        getAccountInfo(publishExpiredSessionNotice, renewCookies = true)
+
+    private suspend fun getAccountInfo(
+        publishExpiredSessionNotice: Boolean,
+        renewCookies: Boolean,
+    ): AccountInfo? {
         val requestSession = innerTube.sessionSnapshot()
+        val sentCookie = requestSession.cookie?.let(YouTubeCookieRotation::apply)
+
+        // Rotating cookies go stale while the app is closed, so ask for new ones before giving up on the sign-in.
+        suspend fun cookiesRenewed(): Boolean =
+            renewCookies && sentCookie != null && requestSession.cookie == Settings.shared.innerTubeCookie &&
+                YouTubeCookieRotation.renew(innerTube.httpClient, sentCookie)
 
         fun failed() {
             if (publishExpiredSessionNotice && innerTube.hasSapCookieAuth(requestSession) &&
@@ -385,6 +398,7 @@ class YouTubeRepository(
                         forbiddenExpiresSession = true,
                     )
                 ) {
+                    if (cookiesRenewed()) return getAccountInfo(publishExpiredSessionNotice, renewCookies = false)
                     invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
                     return null
                 }
@@ -400,6 +414,7 @@ class YouTubeRepository(
             }
             val raw = httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
             if (innerTube.hasSapCookieAuth(requestSession) && repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut()) {
+                if (cookiesRenewed()) return getAccountInfo(publishExpiredSessionNotice, renewCookies = false)
                 invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
                 return null
             }
@@ -486,7 +501,7 @@ class YouTubeRepository(
         expectedSession: InnerTube.SessionSnapshot? = null,
         publishExpiredSessionNotice: Boolean = true,
     ) {
-        YtLogger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
+        Logger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
         val invalidated =
             if (expectedSession == null) {
                 invalidateYouTubeSession(innerTube)

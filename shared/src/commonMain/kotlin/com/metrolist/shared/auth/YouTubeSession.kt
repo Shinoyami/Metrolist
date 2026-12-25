@@ -79,6 +79,7 @@ private fun clearStoredYouTubeSession() {
     Settings.shared.applyStringBatch(
         mapOf(
             "innerTubeCookie" to "",
+            "youTubeRotatedCookies" to "",
             "visitorData" to "",
             "dataSyncId" to "",
             DelegatedSessionIdKey to "",
